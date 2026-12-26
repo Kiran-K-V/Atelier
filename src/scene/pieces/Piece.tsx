@@ -76,7 +76,7 @@ function PieceView({ piece, blobShadow }: PieceProps) {
   const [shownType, setShownType] = useState(piece.type)
   const reduced = useSettings((s) => s.reducedMotion)
   const canAct = useGame(
-    (s) => s.playerColor === piece.color && s.turn === s.playerColor && s.status.kind === 'playing' && !s.pendingPromotion,
+    (s) => s.input === 'move' && s.playerColor === piece.color && s.turn === s.playerColor && s.status.kind === 'playing' && !s.pendingPromotion,
   )
   const selected = useGame((s) => s.selected === piece.square)
   const illegal = useGame((s) => s.illegalAttempt)

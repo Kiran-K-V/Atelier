@@ -4,6 +4,7 @@ export const STATE_LABEL: Record<SkillState, string> = {
   later: 'Later',
   recommended: 'Recommended',
   inProgress: 'In progress',
+  learned: 'Learned',
   mastered: 'Mastered',
 }
 

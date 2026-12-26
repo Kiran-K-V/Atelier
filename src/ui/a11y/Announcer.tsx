@@ -40,6 +40,11 @@ function useGameAnnouncements(): void {
 
 export function Announcer() {
   useGameAnnouncements()
+  return <LiveRegion />
+}
+
+/** Speaks whatever `announce` was given last. One per page. */
+export function LiveRegion() {
   const { text, nonce } = useAnnouncements()
   return (
     <div aria-live="polite" aria-atomic="true" className="sr-only">

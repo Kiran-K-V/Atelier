@@ -1,20 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'wouter'
 import { curriculum } from '../../academy/curriculum'
+import { hasLesson } from '../../academy/lessons'
+import { resumeStage, reviewDue } from '../../academy/mastery'
 import { skillState } from '../../academy/state'
-import type { Skill, SkillState } from '../../academy/types'
+import type { Skill, SkillProgress } from '../../academy/types'
 import { useProgress } from '../../store/progress'
-import { Button } from '../Button'
+import { buttonClass } from '../buttonClass'
 import { NotFound } from '../NotFound'
 import { labelClass } from '../styles'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { AcademyLayout } from './AcademyLayout'
-
-const STATE_LABEL: Record<SkillState, string> = {
-  later: 'Later',
-  recommended: 'Recommended',
-  inProgress: 'In progress',
-  mastered: 'Mastered',
-}
+import { reviewDate } from './reviewDate'
+import { STATE_LABEL } from './skillMapLayout'
 
 const STEPS = [
   { name: 'Watch', detail: 'A worked example, move by move.' },
@@ -30,6 +28,18 @@ function SkillLink({ skill, children }: { skill: Skill; children?: React.ReactNo
     <Link href={`/academy/${skill.id}`} className={linkClass}>
       {children ?? skill.title}
     </Link>
+  )
+}
+
+function StartLesson({ skill, progress }: { skill: Skill; progress: SkillProgress | undefined }) {
+  const [now] = useState(() => Date.now())
+  if (!hasLesson(skill.id)) return <p className="m-0 mt-8 text-sm text-text-muted">This lesson is not ready yet. You can read the goals now.</p>
+  const label = !progress ? 'Start lesson' : reviewDue(progress, now) ? 'Start review' : resumeStage(progress, now) === 'solve' && progress.status !== 'inProgress' ? 'Practise again' : 'Resume lesson'
+  return (
+    <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Link href={`/academy/${skill.id}/learn`} className={`${buttonClass('primary')} no-underline`}>{label}</Link>
+      {progress?.reviewAt && !reviewDue(progress, now) && <span className="text-sm text-text-muted">The review opens {reviewDate(progress.reviewAt)}.</span>}
+    </div>
   )
 }
 
@@ -92,16 +102,12 @@ export function LessonPage({ skillId }: { readonly skillId: string }) {
                 <span className={labelClass}>Step {i + 1}</span>
                 <p className="atelier-display m-0 mt-1 text-xl text-text">{step.name}</p>
                 <p className="m-0 mt-2 text-sm text-text-muted">{step.detail}</p>
-                <p className="m-0 mt-3 font-mono text-xs uppercase tracking-[0.08em] text-text-muted">Coming in Phase 5</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button variant="primary" disabled aria-describedby="start-reason">Start lesson</Button>
-          <span id="start-reason" className="text-sm text-text-muted">Lessons open in the next update</span>
-        </div>
+        <StartLesson skill={skill} progress={progress[skill.id]} />
 
         <nav aria-label="Skill order" className="mt-12 grid grid-cols-2 gap-4 border-t border-line pt-6">
           <div>

@@ -11,6 +11,14 @@ export function statusOf(chess: Chess): GameStatus {
   return { kind: 'playing' }
 }
 
+/** Status on a teaching board: with a king missing there is no stalemate, and thin material is not a draw. */
+export function teachingStatusOf(chess: Chess): GameStatus {
+  const status = statusOf(chess)
+  if (status.kind === 'draw') return { kind: 'playing' }
+  if (status.kind === 'stalemate' && chess.findPiece({ type: 'k', color: chess.turn() }).length === 0) return { kind: 'playing' }
+  return status
+}
+
 export function checkSquareOf(chess: Chess): Square | null {
   if (!chess.inCheck()) return null
   const turn = chess.turn()

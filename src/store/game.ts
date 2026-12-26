@@ -3,16 +3,20 @@ import { create } from 'zustand'
 import type { Move } from 'chess.js'
 import { isAbortError, StockfishEngine } from '../engine/engine'
 import type { ChessEngine } from '../engine/engine'
+import { loadPosition, sideToMove, withTurn } from '../academy/position'
 import { detectTactics } from '../rules/tactics'
-import { checkersOf, checkSquareOf, isPromotionMove, legalTargets, statusOf, toPlayedMove } from '../rules/game'
+import { checkersOf, checkSquareOf, isPromotionMove, legalTargets, statusOf, teachingStatusOf, toPlayedMove } from '../rules/game'
 import { applyMove, initialPieces, piecesFromBoard } from '../rules/pieces'
 import type { Color, MoveIntent, PieceInstance, Square } from '../rules/types'
-import type { GameActions, GameState } from './types'
+import type { BoardInput, BoardMark, GameActions, GameState } from './types'
 
 type Store = GameState & GameActions
 
 // chess.js is the rules authority. It lives outside React state so it is never copied or diffed.
-const chess = new Chess()
+const playChess = new Chess()
+const lessonChess = new Chess()
+/** The board in use: the Play game, or the lesson's board while a lesson is open. */
+let chess = playChess
 let basePieces: readonly PieceInstance[] = initialPieces()
 
 let createEngine: () => ChessEngine = () => new StockfishEngine()
@@ -20,6 +24,16 @@ let engine: ChessEngine | null = null
 let enginePromise: Promise<ChessEngine> | null = null
 /** Bumped by newGame/undo/load so late engine replies can be recognised and dropped. */
 let epoch = 0
+
+/** A lesson that borrowed the board. It decides what a legal move or a tap means. */
+export interface LessonHost {
+  /** A legal player move, not yet played. The host plays it with `playLessonMove` and returns true, or refuses it. */
+  onMove: (intent: MoveIntent) => boolean
+  onTap: (square: Square) => void
+}
+
+type ParkedGame = Pick<GameState, 'pieces' | 'history' | 'playerColor' | 'orientation'>
+let lesson: { readonly host: LessonHost; readonly parked: ParkedGame } | null = null
 
 export function setEngineFactory(factory: () => ChessEngine): void {
   epoch++
@@ -62,7 +76,7 @@ function position(): Pick<GameState, 'fen' | 'turn' | 'status' | 'checkSquare' |
   return {
     fen: chess.fen(),
     turn: chess.turn(),
-    status: statusOf(chess),
+    status: lesson ? teachingStatusOf(chess) : statusOf(chess),
     checkSquare: checkSquareOf(chess),
     checkers: checkersOf(chess),
   }
@@ -80,10 +94,12 @@ function freshState(playerColor: Color) {
     orientation: playerColor,
     cursor: null,
     illegalAttempt: null,
+    input: 'move' as BoardInput,
+    marks: [] as readonly BoardMark[],
   }
 }
 
-function playChess(intent: MoveIntent): Move | null {
+function playOn(intent: MoveIntent): Move | null {
   try {
     return chess.move({ from: intent.from, to: intent.to, promotion: intent.promotion })
   } catch {
@@ -94,11 +110,11 @@ function playChess(intent: MoveIntent): Move | null {
 /** Plays on chess.js and records it in pieces/history/status. Null when illegal. */
 function commitMove(intent: MoveIntent): boolean {
   const fenBefore = chess.fen()
-  const move = playChess(intent)
+  const move = playOn(intent)
   if (!move) return false
   const s = useGame.getState()
   const applied = applyMove(s.pieces, move)
-  const played = toPlayedMove(move, s.history.length + 1, applied.captured, applied.rookMove, chess, detectTactics(fenBefore, intent))
+  const played = toPlayedMove(move, s.history.length + 1, applied.captured, applied.rookMove, chess, lesson ? [] : detectTactics(fenBefore, intent))
   useGame.setState({
     ...position(),
     ...NO_SELECTION,
@@ -113,6 +129,7 @@ function settledEngineState(s: GameState): GameState['engine'] {
 }
 
 async function engineTurn(): Promise<void> {
+  if (lesson) return
   const start = useGame.getState()
   if (start.status.kind !== 'playing' || start.turn === start.playerColor) return
   const myEpoch = epoch
@@ -131,7 +148,7 @@ async function engineTurn(): Promise<void> {
 }
 
 function isOwnPieceToMove(s: GameState, square: Square): boolean {
-  return s.status.kind === 'playing' && s.turn === s.playerColor && chess.get(square)?.color === s.playerColor
+  return s.input === 'move' && s.status.kind === 'playing' && s.turn === s.playerColor && chess.get(square)?.color === s.playerColor
 }
 
 
@@ -151,13 +168,19 @@ function submitPlayerMove(intent: MoveIntent): boolean {
     rejectMove(from)
     return false
   }
-  if (!isPromotionMove(chess, from, to)) {
-    commitMove({ from, to })
-  } else if (intent.promotion) {
-    commitMove(intent)
-  } else {
+  const promotes = isPromotionMove(chess, from, to)
+  if (promotes && !intent.promotion) {
     useGame.setState({ pendingPromotion: { from, to }, selected: from, legalTargets: legalTargets(chess, from) })
     return true
+  }
+  return playPlayerMove(promotes ? intent : { from, to })
+}
+
+/** A legal player move: the lesson judges it first; in Play it goes on the board and the engine answers. */
+function playPlayerMove(intent: MoveIntent): boolean {
+  if (lesson ? !lesson.host.onMove(intent) : !commitMove(intent)) {
+    rejectMove(intent.from)
+    return false
   }
   void engineTurn()
   return true
@@ -183,7 +206,8 @@ export const useGame = create<Store>()((set, get) => ({
 
   clickSquare: (square) => {
     const s = get()
-    if (s.pendingPromotion || s.status.kind !== 'playing') return
+    if (s.input === 'tap') return lesson?.host.onTap(square)
+    if (s.input === 'locked' || s.pendingPromotion || s.status.kind !== 'playing') return
     if (!s.selected) {
       if (isOwnPieceToMove(s, square)) select(square)
       return
@@ -214,8 +238,7 @@ export const useGame = create<Store>()((set, get) => ({
   choosePromotion: (piece) => {
     const pending = get().pendingPromotion
     if (!pending) return
-    if (commitMove({ ...pending, promotion: piece })) void engineTurn()
-    else rejectMove(pending.from)
+    playPlayerMove({ ...pending, promotion: piece })
   },
 
   cancelPromotion: () => set(NO_SELECTION),
@@ -253,6 +276,48 @@ export const useGame = create<Store>()((set, get) => ({
 
   setDifficulty: (difficulty) => set({ difficulty }),
 }))
+
+/** Lends the board to a lesson. The Play game is parked with its move history and comes back in `closeLesson`. */
+export function openLesson(host: LessonHost): void {
+  if (lesson) closeLesson()
+  epoch++
+  engine?.stop()
+  const s = useGame.getState()
+  lesson = { host, parked: { pieces: s.pieces, history: s.history, playerColor: s.playerColor, orientation: s.orientation } }
+  chess = lessonChess
+  chess.clear()
+  useGame.setState({ ...position(), ...NO_SELECTION, pieces: [], history: [], illegalAttempt: null, cursor: null, input: 'locked', marks: [], engine: settledEngineState(s) })
+}
+
+export function closeLesson(): void {
+  if (!lesson) return
+  const { parked } = lesson
+  lesson = null
+  chess = playChess
+  useGame.setState({ ...position(), ...NO_SELECTION, ...parked, illegalAttempt: null, cursor: null, input: 'move', marks: [] })
+  void engineTurn()
+}
+
+/** Puts a new teaching position on the lesson board, seen from the side to move unless told otherwise. */
+export function loadLessonPosition(fen: string, orientation: Color = sideToMove(fen)): void {
+  if (!lesson) return
+  loadPosition(fen, chess)
+  useGame.setState({ ...position(), ...NO_SELECTION, pieces: piecesFromBoard(chess.board()), history: [], playerColor: chess.turn(), orientation, illegalAttempt: null })
+}
+
+/** Plays a move for either side on the lesson board, with the same choreography as in Play. */
+export function playLessonMove(intent: MoveIntent): boolean {
+  if (!lesson) return false
+  setLessonTurn(chess.get(intent.from)?.color ?? chess.turn())
+  return commitMove(intent)
+}
+
+/** Hands the move to `color`, for lines where one side moves twice. */
+export function setLessonTurn(color: Color): void {
+  if (!lesson || chess.turn() === color) return
+  loadPosition(withTurn(chess.fen(), color), chess)
+  useGame.setState(position())
+}
 
 /** Test helper: replaces the game with the position in `fen`. */
 export function loadFenForTest(fen: string, playerColor: Color = 'w'): void {

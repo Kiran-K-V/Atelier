@@ -1,15 +1,20 @@
+import { reviewDue } from './mastery'
 import type { Curriculum, Skill, SkillId, SkillProgress, SkillState } from './types'
 
 export type ProgressMap = Readonly<Partial<Record<SkillId, SkillProgress>>>
 
+const isLearned = (p: SkillProgress | undefined) => p?.status === 'learned' || p?.status === 'mastered'
+
 export function skillState(skill: Skill, progress: ProgressMap): SkillState {
   const own = progress[skill.id]
   if (own) return own.status
-  return skill.prerequisites.every((id) => progress[id]?.status === 'mastered') ? 'recommended' : 'later'
+  return skill.prerequisites.every((id) => isLearned(progress[id])) ? 'recommended' : 'later'
 }
 
-/** The skill to suggest next: first in progress, else first recommended, in curriculum order. */
-export function nextSkill(curriculum: Curriculum, progress: ProgressMap): Skill | undefined {
+/** The skill to suggest next: a due review, else one in progress, else the first recommended, in curriculum order. */
+export function nextSkill(curriculum: Curriculum, progress: ProgressMap, now: number): Skill | undefined {
+  const due = curriculum.skills.find((s) => reviewDue(progress[s.id], now))
+  if (due) return due
   const states = curriculum.skills.map((s) => [s, skillState(s, progress)] as const)
   return states.find(([, st]) => st === 'inProgress')?.[0] ?? states.find(([, st]) => st === 'recommended')?.[0]
 }

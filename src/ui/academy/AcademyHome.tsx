@@ -1,7 +1,8 @@
 import { motion, MotionConfig } from 'motion/react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'wouter'
 import { curriculum } from '../../academy/curriculum'
+import { reviewDue } from '../../academy/mastery'
 import { nextSkill, skillState } from '../../academy/state'
 import type { Skill, SkillId, SkillState } from '../../academy/types'
 import { useProgress } from '../../store/progress'
@@ -21,7 +22,8 @@ export function AcademyHome() {
     () => Object.fromEntries(curriculum.skills.map((s) => [s.id, skillState(s, progress)])) as Record<SkillId, SkillState>,
     [progress],
   )
-  const next = useMemo(() => nextSkill(curriculum, progress), [progress])
+  const [now] = useState(() => Date.now())
+  const next = useMemo(() => nextSkill(curriculum, progress, now), [progress, now])
   const mastered = curriculum.skills.filter((s) => states[s.id] === 'mastered').length
   const total = curriculum.skills.length
 
@@ -45,7 +47,7 @@ export function AcademyHome() {
           <Overall mastered={mastered} total={total} states={states} />
         </motion.div>
         <motion.div {...enter(0.08)}>
-          <ContinueCard skill={next} state={next ? states[next.id] : undefined} started={Object.keys(progress).length > 0} reduced={reduced} />
+          <ContinueCard skill={next} state={next ? states[next.id] : undefined} started={Object.keys(progress).length > 0} due={next !== undefined && reviewDue(progress[next.id], now)} reduced={reduced} />
         </motion.div>
       </section>
 
@@ -85,19 +87,19 @@ function Overall({ mastered, total, states }: { mastered: number; total: number;
   )
 }
 
-function ContinueCard({ skill, state, started, reduced }: { skill?: Skill; state?: SkillState; started: boolean; reduced: boolean }) {
+function ContinueCard({ skill, state, started, due, reduced }: { skill?: Skill; state?: SkillState; started: boolean; due: boolean; reduced: boolean }) {
   if (!skill || !state) {
     return (
       <div className="glass rounded-md border border-line-strong bg-surface p-6">
         <p className={`${labelClass} m-0`}>Complete</p>
-        <p className="atelier-display m-0 mt-3 text-2xl text-text">Every skill is mastered.</p>
+        <p className="atelier-display m-0 mt-3 text-2xl text-text">Every skill is learned.</p>
         <p className="m-0 mt-2 text-sm text-text-muted">Revisit any lesson on the map, or test yourself in a game.</p>
       </div>
     )
   }
   const level = curriculum.levels.find((l) => l.id === skill.level)!
-  const eyebrow = state === 'inProgress' ? 'Continue' : started ? 'Up next' : 'Start here'
-  const cta = state === 'inProgress' ? 'Resume lesson' : 'Begin lesson'
+  const eyebrow = due ? 'Review' : state === 'inProgress' ? 'Continue' : started ? 'Up next' : 'Start here'
+  const cta = due ? 'Review now' : state === 'inProgress' ? 'Resume lesson' : 'Begin lesson'
   return (
     <Link
       href={`/academy/${skill.id}`}
@@ -131,7 +133,7 @@ function ContinueCard({ skill, state, started, reduced }: { skill?: Skill; state
   )
 }
 
-const LEGEND: readonly SkillState[] = ['recommended', 'inProgress', 'mastered', 'later']
+const LEGEND: readonly SkillState[] = ['recommended', 'inProgress', 'learned', 'mastered', 'later']
 
 function Legend() {
   return (

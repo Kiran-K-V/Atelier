@@ -27,7 +27,7 @@ interface MedallionProps {
 /**
  * One skill's seal. Each state has its own shape, not just its own colour:
  * later is a hairline ring, recommended a double brass ring with a halo,
- * in progress is half filled, mastered is solid brass with a check.
+ * in progress is half filled, learned is an outlined check, mastered is solid brass with a check.
  */
 export function SkillMedallion({ state, ordinal, size, tactic, reduced }: MedallionProps) {
   const clip = useId()
@@ -75,6 +75,12 @@ export function SkillMedallion({ state, ordinal, size, tactic, reduced }: Medall
             <line x1="2" y1="26" x2="50" y2="26" className="stroke-accent-strong" strokeWidth="1" />
             <circle cx="26" cy="26" r="24.5" className="fill-none stroke-accent-strong" strokeWidth="1.5" />
             {text('fill-text font-semibold')}
+          </>
+        )}
+        {state === 'learned' && (
+          <>
+            <circle cx="26" cy="26" r="24.5" className="fill-surface stroke-accent-strong" strokeWidth="2" />
+            <path d="M17.5 26.5l6 6 11-12" className="fill-none stroke-accent-strong" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </>
         )}
         {state === 'mastered' && (

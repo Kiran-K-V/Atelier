@@ -13,7 +13,7 @@ Six levels. The skill graph lives in `src/academy/curriculum.ts`. Each skill has
 
 ## Delivery
 
-- **Phase 4 (now):** Academy shell, skill map, lesson frame, progress storage, Play-to-Academy links.
-- **Phase 5:** the Foundations level as full lessons in the Watch, Try, Solve, Review loop, with motion-graphic explanations on the 3D board.
+- **Phase 4 (done):** Academy shell, skill map, lesson frame, progress storage, Play-to-Academy links.
+- **Phase 5 (done):** the Foundations level as full lessons in the Watch, Try, Solve, Review loop, with motion-graphic explanations on the 3D board.
 - **Phase 6:** engagement (streaks, review queue), polish, performance and accessibility.
 - **Later:** Tactics I lessons, then the other levels. Each level reuses the lesson engine from Phase 5.

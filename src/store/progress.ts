@@ -1,43 +1,73 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { STAGES, type Stage } from '../academy/lesson'
+import { recordPuzzle, recordReview, REVIEW_DELAY_MS, startedProgress } from '../academy/mastery'
 import type { ProgressMap } from '../academy/state'
-import type { SkillId, SkillProgress } from '../academy/types'
+import type { PuzzleResult, SkillId, SkillProgress } from '../academy/types'
 import { safeStorage } from './storage'
 
 interface ProgressState {
   readonly skills: ProgressMap
-  /** Marks a skill started; never downgrades a mastered skill. */
-  start: (id: SkillId) => void
-  master: (id: SkillId) => void
+  /** Opens a stage of a skill; "Resume" returns to it. Never downgrades the status. */
+  enter: (id: SkillId, stage: Stage) => void
+  /** One Solve puzzle finished. */
+  recordPuzzle: (id: SkillId, exerciseId: string, right: boolean) => void
+  /** The delayed review finished. */
+  recordReview: (id: SkillId, right: number) => void
   reset: () => void
 }
 
-const STATUSES: readonly SkillProgress['status'][] = ['inProgress', 'mastered']
+const STATUSES: readonly SkillProgress['status'][] = ['inProgress', 'learned', 'mastered']
+const RESULTS: readonly PuzzleResult[] = ['right', 'repaired', 'missed']
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+
+function readEntry(raw: unknown): SkillProgress | null {
+  if (!isRecord(raw) || typeof raw.updatedAt !== 'number') return null
+  const status = STATUSES.find((s) => s === raw.status)
+  if (!status) return null
+  const results: Record<string, PuzzleResult> = {}
+  for (const [id, v] of Object.entries(isRecord(raw.results) ? raw.results : {})) {
+    const result = RESULTS.find((r) => r === v)
+    if (result) results[id] = result
+  }
+  const reviewAt = typeof raw.reviewAt === 'number' ? raw.reviewAt : raw.updatedAt + REVIEW_DELAY_MS
+  return {
+    status,
+    updatedAt: raw.updatedAt,
+    stage: STAGES.find((s) => s === raw.stage) ?? 'watch',
+    results,
+    reviewAt: status === 'learned' ? reviewAt : null,
+  }
+}
 
 /** Stored JSON is untrusted: keep only well-formed entries. */
 function readSkills(raw: unknown): ProgressMap {
-  if (typeof raw !== 'object' || raw === null) return {}
-  const skills = (raw as { skills?: unknown }).skills
-  if (typeof skills !== 'object' || skills === null) return {}
   const out: Partial<Record<SkillId, SkillProgress>> = {}
-  for (const [id, v] of Object.entries(skills)) {
-    const e = v as Partial<SkillProgress> | null
-    if (e && STATUSES.includes(e.status as SkillProgress['status']) && typeof e.updatedAt === 'number') {
-      out[id as SkillId] = { status: e.status as SkillProgress['status'], updatedAt: e.updatedAt }
-    }
+  if (!isRecord(raw) || !isRecord(raw.skills)) return out
+  for (const [id, v] of Object.entries(raw.skills)) {
+    const entry = readEntry(v)
+    if (entry) out[id as SkillId] = entry
   }
   return out
 }
 
 export const useProgress = create<ProgressState>()(
   persist(
-    (set) => ({
-      skills: {},
-      start: (id) =>
-        set((s) => (s.skills[id] ? s : { skills: { ...s.skills, [id]: { status: 'inProgress', updatedAt: Date.now() } } })),
-      master: (id) => set((s) => ({ skills: { ...s.skills, [id]: { status: 'mastered', updatedAt: Date.now() } } })),
-      reset: () => set({ skills: {} }),
-    }),
+    (set) => {
+      const update = (id: SkillId, change: (p: SkillProgress, now: number) => SkillProgress) =>
+        set((s) => {
+          const now = Date.now()
+          return { skills: { ...s.skills, [id]: change(s.skills[id] ?? startedProgress(now), now) } }
+        })
+      return {
+        skills: {},
+        enter: (id, stage) => update(id, (p, now) => ({ ...p, stage, updatedAt: now })),
+        recordPuzzle: (id, exerciseId, right) => update(id, (p, now) => recordPuzzle(p, exerciseId, right, now)),
+        recordReview: (id, right) => update(id, (p, now) => recordReview(p, right, now)),
+        reset: () => set({ skills: {} }),
+      }
+    },
     {
       name: 'atelier-progress',
       version: 1,

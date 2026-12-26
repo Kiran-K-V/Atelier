@@ -126,7 +126,7 @@ function WideMap({ curriculum, states, reduced }: SkillMapProps) {
             <svg aria-hidden width={layout.width} height={layout.height} className="absolute inset-0 overflow-visible" fill="none">
               {layout.edges.map((e, i) => {
                 // Quiet by default: a hairline path. Gold only where the learner has walked, plus the step to the next skill.
-                const walked = states[e.from] === 'mastered'
+                const walked = states[e.from] === 'mastered' || states[e.from] === 'learned'
                 const next = !walked && states[e.to] === 'recommended' && states[e.from] !== 'later'
                 const cls = walked ? 'stroke-accent' : next ? 'stroke-accent-strong' : 'stroke-text-faint'
                 const base = walked ? 0.85 : next ? 0.6 : 0.22

@@ -5,6 +5,15 @@ export type Difficulty = 1 | 2 | 3 | 4 | 5 | 6
 export type QualityTier = 'low' | 'medium' | 'high'
 export type ThemePreference = 'system' | 'light' | 'dark'
 
+/** What a click on the board means. Play is always `move`; lessons also ask for taps, or lock the board. */
+export type BoardInput = 'move' | 'tap' | 'locked'
+
+/** A lit square that explains something. Marks appear in array order. */
+export interface BoardMark {
+  readonly square: Square
+  readonly tone: 'show' | 'goal' | 'good' | 'bad'
+}
+
 /** Game truth. The scene and UI render this and call actions; they never call chess.js. */
 export interface GameState {
   readonly fen: string
@@ -29,6 +38,8 @@ export interface GameState {
   /** Bumped on each rejected move so the scene can play a snap-back shake. */
   readonly illegalAttempt: { readonly square: Square; readonly nonce: number } | null
   readonly orientation: Color
+  readonly input: BoardInput
+  readonly marks: readonly BoardMark[]
 }
 
 export interface GameActions {
