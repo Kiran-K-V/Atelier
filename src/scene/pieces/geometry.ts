@@ -10,7 +10,7 @@ const DEG = Math.PI / 180
 /** Material slot order inside every piece geometry (geometry groups). */
 export const SLOT = { body: 0, felt: 1, accent: 2 } as const
 
-export type AccentKind = 'brass' | 'slit' | null
+export type AccentKind = 'brass' | 'gold' | 'slit' | null
 
 export interface PieceGeometry {
   readonly geometry: THREE.BufferGeometry
@@ -268,7 +268,8 @@ function knightHead(): THREE.BufferGeometry {
 function build(type: PieceSymbol): PieceGeometry {
   switch (type) {
     case 'p':
-      return { geometry: assemble([lathe(PROFILES.p)], type, []), accent: null }
+      // A thin gold band on the collar. Only the glacier set shows it; the other sets hide this slot's material.
+      return { geometry: assemble([lathe(PROFILES.p)], type, [collar(0.318, 0.146, 0.011)]), accent: 'gold' }
     case 'r':
       return { geometry: assemble([lathe(PROFILES.r), ...rookCrenels()], type, []), accent: null }
     case 'b':

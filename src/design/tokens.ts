@@ -80,7 +80,7 @@ const glacierPalette = {
   },
 } as const
 
-export const BOARD_SETS = ['wood', 'glacier', 'atelier'] as const
+export const BOARD_SETS = ['atelier', 'wood', 'glacier'] as const
 export type BoardSet = (typeof BOARD_SETS)[number]
 
 

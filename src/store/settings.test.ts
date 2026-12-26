@@ -17,29 +17,29 @@ const stored = () => JSON.parse(data.get(KEY) ?? '{}').state
 
 beforeEach(() => {
   data.clear()
-  useSettings.setState({ boardSet: 'wood' })
+  useSettings.setState({ boardSet: 'atelier' })
 })
 
 describe('settings store: boardSet', () => {
-  it('defaults to wood', () => {
-    expect(useSettings.getState().boardSet).toBe('wood')
+  it('defaults to atelier', () => {
+    expect(useSettings.getState().boardSet).toBe('atelier')
   })
 
   it('persists a change', () => {
-    useSettings.getState().setBoardSet('atelier')
-    expect(stored().boardSet).toBe('atelier')
+    useSettings.getState().setBoardSet('wood')
+    expect(stored().boardSet).toBe('wood')
   })
 
   it('restores a stored value', async () => {
-    data.set(KEY, JSON.stringify({ state: { boardSet: 'atelier' }, version: 0 }))
+    data.set(KEY, JSON.stringify({ state: { boardSet: 'wood' }, version: 0 }))
     await useSettings.persist.rehydrate()
-    expect(useSettings.getState().boardSet).toBe('atelier')
+    expect(useSettings.getState().boardSet).toBe('wood')
   })
 
   it('rejects an invalid stored value and keeps the default', async () => {
     data.set(KEY, JSON.stringify({ state: { boardSet: 'neon', theme: 'dark' }, version: 0 }))
     await useSettings.persist.rehydrate()
-    expect(useSettings.getState().boardSet).toBe('wood')
+    expect(useSettings.getState().boardSet).toBe('atelier')
     expect(useSettings.getState().theme).toBe('dark')
   })
 })

@@ -17,9 +17,9 @@ type SoundChoice = 'on' | 'off'
 type TacticsChoice = 'on' | 'off'
 
 const SETS: readonly { value: BoardSet; label: string }[] = [
+  { value: 'atelier', label: 'Atelier' },
   { value: 'wood', label: 'Wood' },
   { value: 'glacier', label: 'Glacier' },
-  { value: 'atelier', label: 'Atelier' },
 ]
 const THEMES: readonly { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },

@@ -11,7 +11,6 @@ import { useLook } from '../look'
 import { linkMaterial, materials, TRAY_DEPTH } from '../materials'
 import { mulberry32 } from '../materials/marble'
 import { RIPPLE } from './ripple'
-import { TrappedIce } from './TrappedIce'
 import { rippleUniforms, withRipple } from './rippleMaterial'
 
 export const FRAME_TOP = 0.07
@@ -273,14 +272,11 @@ export function Board({ room, dark }: { room: string; dark: boolean }) {
       {tray && <mesh geometry={g.lightCore} material={squares.core} />}
       <mesh geometry={tray ? g.darkBlock : g.dark} material={squares.dark} receiveShadow />
       {tray ? (
-        <>
-          {/* Tray floor under the blocks: what the glass tiles look down onto. */}
-          <mesh position={[0, -TRAY_DEPTH + 0.002, 0]} rotation-x={-Math.PI / 2} raycast={() => undefined}>
-            <planeGeometry args={[8.14, 8.14]} />
-            <meshBasicMaterial color="#2a4d5e" />
-          </mesh>
-          <TrappedIce />
-        </>
+        // Tray floor under the blocks: what the glass tiles look down onto.
+        <mesh position={[0, -TRAY_DEPTH + 0.002, 0]} rotation-x={-Math.PI / 2} raycast={() => undefined}>
+          <planeGeometry args={[8.14, 8.14]} />
+          <meshBasicMaterial color="#2a4d5e" />
+        </mesh>
       ) : (
         // Grout bed: shows as fine dark seams between squares.
         <mesh position={[0, -0.03, 0]} material={m.frame}>

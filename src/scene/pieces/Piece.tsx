@@ -28,6 +28,7 @@ export function pieceMaterials(color: Color, accent: AccentKind): THREE.Material
   const m = materials()
   const list: THREE.Material[] = [pieceMaterial(color), m.felt]
   if (accent === 'brass') list.push(m.brass)
+  if (accent === 'gold') list.push(m.gold)
   if (accent === 'slit') list.push(m.slit)
   return list
 }

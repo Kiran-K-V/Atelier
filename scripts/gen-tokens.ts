@@ -78,10 +78,10 @@ const themeBlock = [
   ...(Object.keys(ease) as (keyof typeof ease)[]).map((k) => `  --ease-${k}: ${cssBezier(k)};`),
 ].join('\n')
 
-// Wood is the default set, so it matches whenever data-set is neither of the others (including before
+// Atelier is the default set, so it matches whenever data-set is neither of the others (including before
 // the store sets the attribute). Each set then follows the theme: attribute first, else the OS.
 const setSelector = (set: BoardSet) =>
-  set === 'wood' ? ":root:not([data-set='glacier']):not([data-set='atelier'])" : `:root[data-set='${set}']`
+  set === 'atelier' ? ":root:not([data-set='wood']):not([data-set='glacier'])" : `:root[data-set='${set}']`
 
 const setCss = (set: BoardSet) => {
   const root = setSelector(set)

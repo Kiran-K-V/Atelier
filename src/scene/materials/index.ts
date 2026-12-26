@@ -16,6 +16,8 @@ export interface SceneMaterials {
   readonly squareDark: THREE.MeshPhysicalMaterial
   readonly frame: THREE.MeshPhysicalMaterial
   readonly brass: THREE.MeshPhysicalMaterial
+  /** Gold strike on pawns. Hidden (material.visible = false) in sets that do not use it. */
+  readonly gold: THREE.MeshPhysicalMaterial
   readonly pieceLight: THREE.MeshPhysicalMaterial
   readonly pieceDark: THREE.MeshPhysicalMaterial
   readonly felt: THREE.MeshStandardMaterial
@@ -44,6 +46,7 @@ interface SetSpec {
  * switching back and forth never leaves a value from the other set behind.
  */
 const PHYSICAL_DEFAULTS: Physical = {
+  visible: true,
   color: '#ffffff',
   transparent: false,
   opacity: 1,
@@ -93,6 +96,7 @@ function atelier(): SetSpec {
       squareDark: polished(marble.dark),
       frame: { color: c.frame, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 },
       brass: { color: c.brass, metalness: 1, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.2 },
+      gold: { visible: false },
       // Ivory: softer coat, warm sheen and a faint warm self-glow stand in for subsurface scattering.
       pieceLight: {
         color: c.pieceLight,
@@ -142,6 +146,7 @@ function wood(): SetSpec {
       squareDark: satin(tex.dark),
       frame: { color: c.frame, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.12 },
       brass: { color: c.brass, metalness: 1, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.2 },
+      gold: { visible: false },
       // Boxwood: pale honey, waxed rather than lacquered.
       pieceLight: {
         color: c.pieceLight,
@@ -248,6 +253,8 @@ function glacier(transmission: boolean): SetSpec {
           },
       // Muted silver-teal trim: thin and dim, never brighter than the pieces.
       brass: { color: '#4f7584', metalness: 0.6, roughness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.4 },
+      // Gold against teal glass and seafoam: bright, polished, with a faint warm glow so it never reads as brown.
+      gold: { color: '#e8b53c', metalness: 1, roughness: 0.2, clearcoat: 0.4, clearcoatRoughness: 0.1, emissive: '#7a5208', emissiveIntensity: 0.3 },
       // Frosted crystal, mostly opaque so it stays the brightest element; crisp coat on top.
       pieceLight: transmission
         ? {
@@ -347,6 +354,7 @@ function create(): Store {
     squareDark: new THREE.MeshPhysicalMaterial(),
     frame: new THREE.MeshPhysicalMaterial(),
     brass: new THREE.MeshPhysicalMaterial(),
+    gold: new THREE.MeshPhysicalMaterial(),
     pieceLight: new THREE.MeshPhysicalMaterial(),
     pieceDark: new THREE.MeshPhysicalMaterial(),
     felt: new THREE.MeshStandardMaterial(),

@@ -35,7 +35,7 @@ export const useSettings = create<SettingsState & SettingsActions>()(
   persist(
     (set) => ({
       theme: 'system',
-      boardSet: 'wood',
+      boardSet: 'atelier',
       quality: 'high',
       qualityAuto: false,
       reducedMotion: systemPrefersReducedMotion(),
